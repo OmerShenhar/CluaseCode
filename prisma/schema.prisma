@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum UserRole {
+  designer
+  admin
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(designer)
+
+  accounts       Account[]
+  sessions       Session[]
+  reviews        Review[]
+  favorites      Favorite[]
+  whatsappClicks WhatsAppClick[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ProfessionalStatus {
+  pending
+  approved
+  rejected
+}
+
+model Professional {
+  id             String             @id @default(cuid())
+  name           String
+  professionType String
+  area           String
+  description    String?
+  phone          String
+  image          String?
+  status         ProfessionalStatus @default(pending)
+  averageRating  Float              @default(0)
+  reviewsCount   Int                @default(0)
+  addedByUserId  String?
+
+  reviews        Review[]
+  favorites      Favorite[]
+  whatsappClicks WhatsAppClick[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Review {
+  id             String  @id @default(cuid())
+  professionalId String
+  userId         String
+  rating         Int
+  text           String
+  isAnonymous    Boolean @default(false)
+  isHidden       Boolean @default(false)
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model Favorite {
+  id             String  @id @default(cuid())
+  userId         String
+  professionalId String
+  personalNotes  String?
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, professionalId])
+}
+
+model JoinRequest {
+  id             String             @id @default(cuid())
+  name           String
+  professionType String
+  phone          String
+  area           String
+  message        String?
+  status         ProfessionalStatus @default(pending)
+
+  createdAt DateTime @default(now())
+}
+
+model DesignerJoinRequest {
+  id            String             @id @default(cuid())
+  name          String
+  email         String
+  portfolioLink String?
+  message       String?
+  status        ProfessionalStatus @default(pending)
+
+  createdAt DateTime @default(now())
+}
+
+model WhatsAppClick {
+  id             String @id @default(cuid())
+  professionalId String
+  userId         String
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model EmailCampaign {
+  id      String @id @default(cuid())
+  subject String
+  content String @db.Text
+
+  sentAt DateTime @default(now())
+}
